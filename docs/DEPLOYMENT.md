@@ -42,20 +42,22 @@ git check-ignore backend/.env backend/jingning_dev.db backend/.venv frontend/nod
 
 ### 3.1 分支与远端
 
-当前本地仓库尚未提交。准备工作完成后：
+已完成（2026-12-19）：本地分支 `main`，首个提交 `82eb4f2`；远端地址 `https://github.com/licenterLi/jingning-apple-market.git` 已关联并推送。
 
-1. 确认分支为 `main`。
-2. 在 GitHub 新建公开仓库，仓库名必须为 `jingning-apple-market`。
-3. 关联远端并推送：
+如在新机器复刻，指引为：
+
+1. 确认分支为 `main`，仓库名必须为 `jingning-apple-market`。
 
 ```powershell
-git remote add origin https://github.com/<GitHub用户名>/jingning-apple-market.git
+git remote add origin https://github.com/licenterLi/jingning-apple-market.git
 git push -u origin main
 ```
 
 ### 3.2 GitHub Pages
 
-GitHub 网页操作路径：
+已完成：Settings → Pages → Source 选择 **GitHub Actions**；`Deploy frontend to GitHub Pages` 工作流构建并发布成功，页面 https://licenterli.github.io/jingning-apple-market/ 返回 200，静态资源路径 `/jingning-apple-market/assets/...` 与 404 回退均验证可访问。
+
+复刻时的网页操作路径：
 
 1. 打开仓库 `https://github.com/<GitHub用户名>/jingning-apple-market`。
 2. **Settings → Pages**。
@@ -128,55 +130,42 @@ $bytes = New-Object byte[] 48
 
 ## 5. Neon 数据库初始化
 
-### 5.1 Neon 网页操作
+已完成（2026-12-19）：项目 `jingning-apple-market`（ID `aged-brook-57478898`，组织 `org-odd-meadow-32364361`）已通过 `neon init` 链接，连接串存放于本地 `.env.local`（已被 `.gitignore` 忽略）。初始化结果如下：
 
-1. 登录 Neon 控制台，新建 Project。
-2. 区域选择距离中国网络较近的可选区域；创建免费 Postgres。
-3. 复制 **pooled connection string**。
-4. 在连接串前按 SQLAlchemy 方言调整：若驱动使用 `psycopg`，可写为 `postgresql+psycopg://...`；若使用 `psycopg2`，可写为 `postgresql+psycopg2://...`。代码同时接受 `postgresql://` 形式。
-5. 确认连接参数保留 `sslmode=require`。
+| 项目 | 结果 |
+|---|---|
+| Alembic 迁移 | `0001_initial` → `0007_discussions` 全部应用 |
+| PostGIS | 扩展已启用，版本 3.6.4（迁移自带 `CREATE EXTENSION IF NOT EXISTS postgis`，无需手动执行） |
+| 县级与乡镇 | 1 县（620826 静宁县）+ 24 乡镇（verified） |
+| 村名 | 333 条（2019 年统计编码整理，pending，未公开） |
+| 品种/等级 | 4 品种（红富士/秦冠/嘎啦/其他）+ 5 等级（特级/一级/二级/三级/统货） |
+| 苹果园面积 | 24 乡镇全部回填，合计 589103.98 亩（来源《静宁统计年鉴—2019》） |
+| 交易方式 | 预置 5 项：整车收购、地头直采、产地批发、电商直发、零星零售 |
+| 管理员 | `admin` 已创建（Argon2 哈希，随机强密码，通过会话单独交付；可随时用 `create_admin.py` 重置） |
 
-### 5.2 PostGIS 扩展
+复刻步骤：
 
-模型和迁移包含 PostGIS Geometry 字段。Alembic 迁移 `0001_initial.py`、`0002_schema_compat.py` 已在 PostgreSQL 上执行：
-
-```sql
-CREATE EXTENSION IF NOT EXISTS postgis;
-```
-
-如果 Render 启动日志提示扩展不存在，再在 Neon SQL Editor 手动执行上述语句。
-
-### 5.3 迁移与数据初始化顺序
-
-Render 启动时自动执行 Alembic 迁移。迁移成功后，在可访问 `DATABASE_URL` 的环境按顺序运行：
+1. `neon init --agent claude-code --org-id <org-id> --project-id <project-id>` 链接项目。
+2. 执行迁移与种子：
 
 ```powershell
 cd backend
+python -m alembic upgrade head
 python ..\scripts\seed_config.py
 python ..\scripts\seed_official_admin.py
 python ..\scripts\import_planting_area.py
 ```
 
-顺序说明：
-
-1. `seed_config.py`：初始化苹果品种、等级和县级记录。
-2. `seed_official_admin.py`：导入 24 个已核验乡镇和待复核历史村名，不创建报价或边界。
-3. `import_planting_area.py`：从 `data/township_planting_area.csv` 导入 24 乡镇苹果园面积。
-
-### 5.4 管理员账号
-
-线上不要使用本地演示密码。管理员账号可通过脚本创建，脚本参数为用户名和强密码：
+3. 创建管理员账号（密码不要写入 Git、日志或前端代码）：
 
 ```powershell
 cd backend
 python ..\scripts\create_admin.py admin "<16位以上随机强密码>"
 ```
 
-密码不要写入 Git、日志或前端代码。创建后在前端 `/login` 使用管理员账号登录。
+### 5.5 交易方式
 
-### 5.5 已知业务缺口
-
-当前 `seed_config.py` 只初始化品种和等级，不初始化交易方式。若交易方式表为空，提交报价会返回 422。需要管理员登录后台，在行情配置中新增交易方式；否则公开报价链路无法提交。
+`seed_config.py` 只初始化品种和等级；本项目在线上初始化时以参考数据方式补录了 5 项交易方式（见上表），避免交易方式为空导致提交报价 422。管理员登录后台后可在交易方式管理页增改。
 
 ## 6. 验收清单（线上）
 
@@ -222,10 +211,11 @@ pg_restore --clean --if-exists --dbname="$RESTORE_DATABASE_URL" neon-backup-YYYY
 
 ## 9. 尚未验证项
 
-在用户完成 GitHub / Render / Neon 登录和网页操作前，以下内容无法验证：
+已完成（2026-12-19）：GitHub 仓库与推送、Pages 构建与发布（HTTP 200）、Neon 迁移与种子数据、PostGIS 扩展、交易方式与管理员账号。
 
-- 真实 GitHub 仓库地址、Pages 构建与发布结果。
-- Render 服务部署、健康检查、冷启动和环境变量生效情况。
-- Neon 连接串、PostGIS 扩展、24 乡镇与面积数据写入结果。
-- 管理员登录及五条业务链路的线上端到端截图。
-- 交易方式配置是否已补齐；未补齐前提交报价会被后端拒绝。
+尚未验证：
+
+- Render 服务部署与健康检查（`https://<服务名>.onrender.com/api/v1/health` → 200）。
+- Render 环境变量生效情况（`APP_ENV=production` 启动校验、CORS、JWT 签发/校验）。
+- `VITE_API_URL` 回填后重跑前端 Actions，并验证公网五条链路：行情总览、行情地图、价格查询、讨论区、提交报价，以及管理员登录和截图。
+- Render 冷启动表现（免费实例 15 分钟休眠）。

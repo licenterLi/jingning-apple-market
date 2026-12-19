@@ -73,7 +73,7 @@ Windows 如需生成 Excel 主模板：`python scripts/create_admin_template.py`
 - 用户报价默认为 pending；只有 approved/flagged 报价参与统计，flagged 状态保留异常标识。
 - 区域/交易方式/品种/等级/时间窗口分组计算。统计按当前层级从原始报价重新计算，不平均下级均价。
 - 用户去重后少于 3 条不生成参考价；否则排序删除一条最高和一条最低，再用整数分四舍五入计算平均值。
-- 交易方式具体名称尚缺原项目配置，配置表保持空，管理员配置前不能提交报价。
+- 交易方式已按苹果产地交易场景预置 5 项：整车收购、地头直采、产地批发、电商直发、零星零售；管理员可在后台交易方式管理页增改。
 - 用户使用账号密码注册和登录；无需手机号或短信服务。密码使用 Argon2 哈希存储。
 - 讨论区发帖/回复需登录；发布前做用语检查，命中辱骂词直接拒绝（422），管理端可隐藏/恢复并记录原因。
 
@@ -83,9 +83,9 @@ Windows 如需生成 Excel 主模板：`python scripts/create_admin_template.py`
 
 0 元公网方案：前端 GitHub Pages，后端 Render Free Web Service，数据库 Neon Free Postgres（PostGIS）。
 
-- 前端地址：`https://<GitHub用户名>.github.io/jingning-apple-market/`
-- 后端 API：`https://<Render服务名>.onrender.com/api/v1`
-- 仓库名：`jingning-apple-market`，Pages Source 选择 **GitHub Actions**。
+- 前端地址：`https://licenterli.github.io/jingning-apple-market/`（已上线）
+- 后端 API：`https://<Render服务名>.onrender.com/api/v1`（Render 服务创建后回填，见 DEPLOYMENT.md）
+- 仓库：https://github.com/licenterLi/jingning-apple-market ，Pages Source 选择 **GitHub Actions**。
 - GitHub Actions Variables 配置 `VITE_API_URL=<后端 API 绝对地址>`。
 - Render 环境变量：`APP_ENV=production`、`DATABASE_URL`、`JWT_SECRET`、`FRONTEND_ORIGINS`。
 
@@ -93,4 +93,10 @@ API 必须单独部署并使用 PostgreSQL + PostGIS。部署、备份、初始�
 
 ## 项目进度
 
-按 Phase 0–9 搭建了运行骨架、数据模型、API、统计引擎、响应式页面、行政区数据、导入模板和部署文档。乡镇与待核验村名来源见 [行政区数据说明](docs/ADMIN_DATA.md)。生产环境仍需实际交易方式名称和服务器/域名；此目录没有连接到已授权的生产目标，因此没有执行外部部署。PostGIS 迁移已编写，本机未安装 PostgreSQL/PostGIS，须在实际 PostGIS 实例执行迁移验收。
+按 Phase 0–9 搭建了运行骨架、数据模型、API、统计引擎、响应式页面、行政区数据、导入模板和部署文档。乡镇与待核验村名来源见 [行政区数据说明](docs/ADMIN_DATA.md)。
+
+上线进度（2026-12-19）：
+
+- 前端已上线 GitHub Pages：https://licenterli.github.io/jingning-apple-market/ ，静态资源与子路径刷新已验证。
+- 数据库已初始化：Neon Free Postgres（项目 `aged-brook-57478898`），Alembic 迁移 `0001`–`0007` 已应用，PostGIS 3.6.4 可用；1 县、24 乡镇（verified）、333 条待复核村名、4 品种、5 等级、5 交易方式、24 乡镇果园面积（合计 589103.98 亩）与管理员账号均已就位。
+- 待完成：Render 后端服务创建与 `VITE_API_URL` 回填（步骤见 [DEPLOYMENT.md](docs/DEPLOYMENT.md)），以及线上五条链路验收。
