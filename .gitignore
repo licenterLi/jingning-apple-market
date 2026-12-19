@@ -33,6 +33,9 @@ frontend/node_modules/
 dist/
 frontend/dist/
 
+# Claude Code local settings
+.claude/
+
 # Runtime logs and local temporary files
 logs/
 *.log
