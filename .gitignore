@@ -1,0 +1,41 @@
+# Secrets and local environment files
+.env
+.env.*
+!.env.example
+frontend/.env*
+!frontend/.env.example
+backend/.env
+backend/.env.*
+
+# Python virtual environments and caches
+backend/.venv/
+.venv/
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Local databases and generated migrations/autogen databases
+*.db
+*.sqlite
+*.sqlite3
+backend/jingning_dev.db
+backend/migration_autogen.db
+
+# Frontend build output and dependencies
+node_modules/
+frontend/node_modules/
+dist/
+frontend/dist/
+
+# Runtime logs and local temporary files
+logs/
+*.log
+*.tmp
+.DS_Store
+Thumbs.db

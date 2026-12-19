@@ -1,0 +1,1203 @@
+# 静宁苹果行情地图 Web 2.0
+## 完整技术路线与开发实施文档
+
+**项目代号：** Jingning Apple Market  
+**项目版本：** 2.0.0  
+**项目类型：** 响应式 GIS 农产品行情 Web 平台  
+**开发方式：** Claude Code 分阶段执行  
+**目标设备：** Windows 电脑、手机、平板、微信内置浏览器  
+**部署目标：** GitHub Pages + 独立 API 服务 + PostgreSQL
+
+---
+
+# 1. 项目总体目标
+
+从零开发一个独立的静宁县苹果价格信息平台。
+
+网站允许普通用户查询静宁县不同乡镇、行政村的苹果收购价格，同时允许用户自主提交苹果价格。
+
+平台通过数据审核、异常处理、统计计算和 GIS 地图展示，形成县级、乡镇级、行政村级的苹果行情数据库。
+
+核心原则：
+
+1. 所有价格必须来自真实用户提交或经过核实的数据。
+2. 禁止使用虚构价格填充真实行情页面。
+3. 用户提交的价格必须经过审核。
+4. 用户可以在手机和电脑上完成全部操作。
+5. 行政区划采用县、乡镇、行政村三级结构。
+6. 先建立完整行政村名录，再逐步补充行政村地图边界。
+7. 所有统计数据必须可以追溯到原始报价。
+8. 预留未来扩展其他农产品行情的能力，但第一版只开发苹果。
+
+# 2. 技术栈
+
+## 2.1 前端
+
+| 技术 | 版本或要求 | 用途 |
+|---|---|---|
+| React | 18.3.1 | 页面框架 |
+| TypeScript | 5.x | 类型系统 |
+| Vite | 稳定版本 | 开发和构建 |
+| TailwindCSS | 3.4.1 | 响应式样式 |
+| React Router | 6.x | 页面路由 |
+| Framer Motion | 12.x | 轻量动画 |
+| lucide-react | 0.344.0 或兼容版本 | 图标 |
+| ECharts | 5.x | 行情图表 |
+| Leaflet | 1.9.x | GIS 地图 |
+| Axios | 稳定版本 | API 请求 |
+| React Hook Form | 稳定版本 | 表单管理 |
+| Zod | 稳定版本 | 表单数据验证 |
+
+## 2.2 后端
+
+| 技术 | 用途 |
+|---|---|
+| Python | 后端开发 |
+| FastAPI | REST API |
+| Pydantic | 数据验证 |
+| SQLAlchemy | ORM |
+| Alembic | 数据库迁移 |
+| PostgreSQL | 主数据库 |
+| PostGIS | 空间数据扩展 |
+| JWT | 用户认证 |
+| Redis | 可选缓存、验证码频率限制 |
+
+Redis 不是第一阶段的强制依赖。
+
+## 2.3 开发工具
+
+- Visual Studio Code
+- Claude Code
+- Git
+- TortoiseGit
+- Postman 或 Bruno
+- ArcGIS Pro 3.5
+- DBeaver
+- Chrome / Edge
+
+不使用 Docker 作为本地开发的必要条件。Windows 本地环境优先采用原生 Python、Node.js 和 PostgreSQL 安装方式。
+
+# 3. 网站页面设计
+
+整体设计采用农业数据平台风格，不采用原先 Hero 个人作品集模板。
+
+## 3.1 视觉设计
+
+建议风格：
+
+- 主色：深绿色 #236B45
+- 辅助色：浅绿色 #E9F4EC
+- 背景：#F6F8F5
+- 正文：#26342B
+- 强调色：#E6A23C
+- 卡片：白色
+- 圆角：12px
+- 字体：中文系统字体优先
+- 图表：绿色为主，橙色用于异常和强调
+
+设计要求：
+
+- 手机优先。
+- 页面简洁，避免复杂三维背景。
+- 地图和价格数据优先于装饰动画。
+- 页面支持不同屏幕尺寸。
+- 价格数字必须清晰突出。
+- 所有表单都适合触屏操作。
+
+## 3.2 页面路由
+
+| 路由 | 页面 | 功能 |
+|---|---|---|
+| / | 首页 | 全县行情总览 |
+| /map | 行情地图 | 三级行政区划地图 |
+| /prices | 价格查询 | 多条件筛选 |
+| /prices/:id | 报价详情 | 单条报价详情 |
+| /trends | 行情分析 | 历史价格分析 |
+| /submit | 提交报价 | 用户自主报价 |
+| /my-quotes | 我的报价 | 查看提交记录 |
+| /login | 用户登录 | 手机验证码认证 |
+| /admin | 管理后台 | 数据管理 |
+| /admin/quotes | 报价审核 | 审核报价 |
+| /admin/areas | 行政区划管理 | 乡镇、行政村管理 |
+| /admin/statistics | 数据统计 | 报价质量和平台统计 |
+
+管理后台必须进行角色权限控制。
+
+# 4. 首页开发
+
+首页由以下模块组成：
+
+1. 网站导航。
+2. 全县苹果行情。
+3. 乡镇行情地图。
+4. 最新报价。
+5. 价格变化趋势。
+6. 提交报价入口。
+7. 平台说明和免责声明。
+
+首页顶部建议显示：
+
+- 今日有效报价数量。
+- 当前有行情数据的乡镇数量。
+- 当前有行情数据的行政村数量。
+- 全县参考价格。
+
+注意：没有满足统计条件的地区显示“暂无参考价”，不得用其他地区的价格代替。
+
+首页增加明显的“提交苹果价格”按钮。
+
+# 5. 行政区划数据系统
+
+这是项目最重要的基础模块之一。
+
+## 5.1 三级行政区划
+
+County（县）
+
+→ Township（乡镇）
+
+→ Village（行政村）
+
+建立以下数据表：
+
+### counties
+
+- id
+- code
+- name
+- status
+- created_at
+- updated_at
+
+### townships
+
+- id
+- county_id
+- code
+- name
+- type
+- status
+- created_at
+- updated_at
+
+### villages
+
+- id
+- township_id
+- code
+- name
+- type
+- status
+- longitude
+- latitude
+- geometry
+- created_at
+- updated_at
+
+### village_aliases
+
+- id
+- village_id
+- alias_name
+- alias_type
+- source_id
+
+### administrative_sources
+
+- id
+- source_name
+- source_url
+- publication_date
+- collection_date
+- verification_status
+- notes
+
+### administrative_changes
+
+- id
+- area_type
+- area_id
+- old_name
+- new_name
+- change_type
+- effective_date
+- source_id
+
+## 5.2 数据采集
+
+首先核实静宁县现行乡镇名录。
+
+历史基准：
+
+- 2023年年鉴记载24个乡镇。
+- 行政村333个。
+- 原项目另有25个乡镇 GIS JSON 资料。
+
+以上仅作为核对基准，不直接视为当前完整名单。
+
+数据来源优先级：
+
+1. 静宁县民政部门。
+2. 静宁县人民政府。
+3. 各乡镇人民政府。
+4. 静宁年鉴。
+5. 甘肃省统计部门。
+6. 其他可核验公开资料。
+
+所有村庄必须记录数据来源。
+
+禁止通过 AI 猜测缺失的行政村名称。
+
+## 5.3 Excel 数据模板
+
+建立：
+
+data/admin/jingning_admin_master.xlsx
+
+包含：
+
+- 乡镇主表
+- 行政村主表
+- 村庄别名表
+- 数据来源表
+- 行政区划变更表
+
+建立 CSV 导入模板，支持管理员批量导入行政村。
+
+## 5.4 行政区划数据检查
+
+必须实现：
+
+- 行政村名称去重。
+- 乡镇归属检查。
+- 行政区划代码格式检查。
+- 已撤销村庄检查。
+- 缺少数据来源检查。
+- 乡镇行政村数量汇总。
+- 与官方统计数量对照。
+
+村级边界暂时允许为空。
+
+没有核实的数据状态统一为 pending，不得直接进入正式地图。
+
+## 5.5 行政村地图
+
+第一阶段：
+
+- 展示县级边界。
+- 展示乡镇边界。
+- 点击乡镇显示行政村列表。
+
+第二阶段：
+
+- 行政村中心点。
+- 村庄名称标注。
+- 村级行情信息。
+
+第三阶段：
+
+- 行政村面状边界。
+- 点击行政村显示详细行情。
+- 村级价格分布专题图。
+
+GIS 数据优先使用 GeoJSON，正式空间数据库使用 PostGIS。
+
+必须处理坐标系统一致性。
+
+原有乡镇 GIS 数据曾使用 GCJ-02，不能未经转换直接叠加到 WGS84 底图。
+
+没有可靠行政村边界时，不得使用居民点范围代替行政村管辖范围。
+
+# 6. 苹果报价系统
+
+## 6.1 用户提交字段
+
+每条报价包括：
+
+- quote_id
+- user_id
+- county_id
+- township_id
+- village_id
+- transaction_type
+- apple_variety
+- apple_grade
+- price_fen
+- quote_date
+- description
+- audit_status
+- created_at
+- updated_at
+
+其中 village_id 允许为空。
+
+价格统一以整数分存储。
+
+例如：
+
+3.50元/斤 = 350分。
+
+避免使用浮点数进行金额计算。
+
+## 6.2 两种交易方式
+
+继续沿用原项目的两种交易方式。
+
+交易方式名称必须从配置表读取，不允许在前端写死。
+
+正式开发前检查历史需求和原有配置；如果无法找回具体名称，建立可由管理员配置的两项选项，不擅自命名。
+
+## 6.3 苹果品种
+
+建立独立的苹果品种配置表。
+
+初始候选：
+
+- 红富士
+- 秦冠
+- 嘎啦
+- 其他
+
+管理员可以新增、停用和修改品种。
+
+## 6.4 苹果等级
+
+建立独立等级配置表。
+
+初始候选：
+
+- 特级果
+- 一级果
+- 二级果
+- 三级果
+- 统货
+
+最终等级必须与当地实际收购习惯核对。
+
+## 6.5 报价提交流程
+
+用户：
+
+1. 登录或完成规定的身份验证。
+2. 选择乡镇。
+3. 选择行政村（非必填）。
+4. 选择交易方式。
+5. 选择品种。
+6. 选择等级。
+7. 输入价格。
+8. 选择报价日期。
+9. 填写说明。
+10. 提交。
+
+系统：
+
+1. 校验必填字段。
+2. 检查价格范围。
+3. 检查日期。
+4. 检查重复提交。
+5. 创建报价记录。
+6. 进入待审核状态。
+7. 通知管理员或在后台显示待审核数量。
+
+未审核报价不进入正式行情统计。
+
+用户认证方式需要支持手机验证码方案。短信服务商和实际认证方式作为独立配置，不在前端保存任何密钥。
+
+# 7. 报价审核系统
+
+报价状态：
+
+| 状态 | 说明 |
+|---|---|
+| pending | 待审核 |
+| approved | 正常有效 |
+| flagged | 异常标记 |
+| suspended | 暂停使用 |
+| rejected | 审核拒绝 |
+| expired | 已过期 |
+
+规则：
+
+1. 用户提交默认 pending。
+2. 管理员审核后可以批准、标记异常、暂停或拒绝。
+3. flagged 报价仍然参与统计。
+4. suspended 报价不参与统计。
+5. rejected 报价不参与统计。
+6. expired 报价不参与统计。
+7. 所有审核动作写入审计日志。
+
+异常标记和暂停必须是两个不同状态。
+
+管理员操作必须记录操作人、操作时间、操作原因。
+
+# 8. 价格统计引擎
+
+这是系统的核心业务逻辑，必须独立实现，不允许散落在前端代码中。
+
+## 8.1 统计分组
+
+按照以下条件分组：
+
+- 行政区域。
+- 交易方式。
+- 苹果品种。
+- 苹果等级。
+- 时间范围。
+
+行政区域分别计算：
+
+- 县级。
+- 乡镇级。
+- 行政村级。
+
+村级统计仅使用 village_id 有效的报价。
+
+乡镇级统计使用该乡镇所有符合条件的报价，包括没有填写行政村的报价。
+
+县级统计使用全县符合条件的报价。
+
+不能将各行政村参考价格再次简单平均，必须直接从原始报价重新计算。
+
+## 8.2 统计公式
+
+有效报价数量小于3：
+
+不生成参考价格。
+
+有效报价数量大于或等于3：
+
+1. 排序。
+2. 删除最高价一条。
+3. 删除最低价一条。
+4. 对剩余报价求平均值。
+5. 四舍五入到分。
+
+假设价格为：
+
+3.20、3.30、3.40、3.50、3.80元/斤。
+
+删除3.20和3.80。
+
+最终：
+
+(3.30 + 3.40 + 3.50) / 3 = 3.40元/斤。
+
+## 8.3 其他规则
+
+- 同一用户同一统计分组和时间窗口，只保留最新报价参与统计。
+- flagged 仍然参与统计。
+- suspended 不参与统计。
+- 过期报价不参与统计。
+- 不足3条显示报价不足。
+- 所有计算都保留原始报价记录。
+- 报价数量与有效统计数量必须区分。
+
+统计时间窗口需要可配置，支持7天、30天和自定义时间范围。
+
+报价过期周期也应独立配置，不能直接删除历史数据。
+
+## 8.4 统计接口
+
+建立：
+
+GET /api/v1/statistics/overview
+
+GET /api/v1/statistics/county
+
+GET /api/v1/statistics/townships
+
+GET /api/v1/statistics/villages
+
+GET /api/v1/statistics/trends
+
+GET /api/v1/statistics/ranking
+
+支持以下筛选参数：
+
+- start_date
+- end_date
+- transaction_type
+- variety
+- grade
+- township_id
+- village_id
+
+# 9. 价格查询和行情分析
+
+价格查询支持：
+
+- 乡镇。
+- 行政村。
+- 交易方式。
+- 品种。
+- 等级。
+- 时间范围。
+
+显示：
+
+- 参考价格。
+- 有效报价数量。
+- 报价日期范围。
+- 价格最高值。
+- 价格最低值。
+- 价格变化趋势。
+
+注意：
+
+最高价、最低价可以用于展示，但不能混淆截尾平均值的计算结果。
+
+行情分析提供：
+
+1. 最近7天价格趋势。
+2. 最近30天价格趋势。
+3. 乡镇价格横向比较。
+4. 行政村价格排行榜。
+5. 不同品种价格对比。
+6. 不同等级价格对比。
+7. 不同交易方式价格对比。
+
+所有图表必须标注统计时间和样本数量。
+
+没有数据时显示空状态，不绘制虚假趋势。
+
+# 10. 用户系统
+
+建议建立：
+
+users
+
+user_sessions
+
+verification_codes
+
+user_roles
+
+user_permissions
+
+功能：
+
+- 手机验证码登录。
+- 用户基本资料。
+- 我的报价。
+- 报价审核状态。
+- 报价修改或撤回申请。
+- 用户提交历史。
+
+用户公开报价时必须隐藏手机号码等个人信息。
+
+手机号只用于身份验证和必要的安全管理。
+
+认证方式、短信服务商、验证码有效期和发送频率必须可配置。
+
+不能将短信密钥、JWT 密钥放在前端代码中。
+
+# 11. 管理后台
+
+后台包含以下模块：
+
+## 报价管理
+
+- 查看全部报价。
+- 筛选待审核报价。
+- 审核通过。
+- 标记异常。
+- 暂停报价。
+- 拒绝报价。
+- 查看报价历史。
+- 查看用户提交记录。
+
+## 行政区划管理
+
+- 新增乡镇。
+- 编辑乡镇。
+- 导入行政村。
+- 编辑行政村。
+- 管理别名。
+- 修改行政村归属。
+- 记录行政区划调整。
+- 导入 GeoJSON。
+- 检查村级边界。
+
+## 行情配置
+
+- 交易方式管理。
+- 品种管理。
+- 等级管理。
+- 报价有效期。
+- 统计时间窗口。
+- 平台公告。
+
+## 数据管理
+
+- 报价 CSV 导出。
+- 行政区划 Excel 导入。
+- 数据库备份。
+- 操作日志。
+- 统计任务运行记录。
+
+后台采用 RBAC 权限控制。
+
+普通用户不能访问管理接口。
+
+# 12. 数据库设计
+
+采用 PostgreSQL + PostGIS。
+
+核心表：
+
+1. counties
+2. townships
+3. villages
+4. village_aliases
+5. administrative_sources
+6. administrative_changes
+7. users
+8. user_roles
+9. transaction_types
+10. apple_varieties
+11. apple_grades
+12. apple_quotes
+13. quote_audit_logs
+14. statistics_snapshots
+15. system_settings
+
+要求：
+
+- 使用 UUID 或稳定唯一 ID。
+- 外键完整。
+- 必要字段建立索引。
+- 报价记录保留历史。
+- 行政区划调整不直接删除历史关联。
+- 金额采用整数分。
+- 数据库迁移使用 Alembic。
+- 重要操作有审计记录。
+
+统计结果可以缓存，但原始报价必须始终作为计算依据。
+
+# 13. API 结构
+
+统一前缀：
+
+/api/v1
+
+主要接口：
+
+## 行政区划
+
+GET /areas/counties
+
+GET /areas/townships
+
+GET /areas/villages
+
+GET /areas/townships/{id}/villages
+
+GET /areas/villages/{id}
+
+## 报价
+
+POST /quotes
+
+GET /quotes
+
+GET /quotes/{id}
+
+GET /users/me/quotes
+
+## 认证
+
+POST /auth/send-code
+
+POST /auth/verify-code
+
+POST /auth/refresh
+
+POST /auth/logout
+
+## 统计
+
+GET /statistics/overview
+
+GET /statistics/townships
+
+GET /statistics/villages
+
+GET /statistics/trends
+
+GET /statistics/ranking
+
+## 管理
+
+GET /admin/quotes
+
+POST /admin/quotes/{id}/approve
+
+POST /admin/quotes/{id}/flag
+
+POST /admin/quotes/{id}/suspend
+
+POST /admin/quotes/{id}/reject
+
+POST /admin/areas/import
+
+GET /admin/audit-logs
+
+所有管理接口必须验证管理员权限。
+
+所有输入都必须由后端重新验证，不能只依赖前端校验。
+
+# 14. 前端组件设计
+
+建立可复用组件：
+
+- MainLayout
+- Header
+- Footer
+- ResponsiveNavigation
+- PriceCard
+- PriceTable
+- TownshipMap
+- VillageMap
+- AreaSelector
+- PriceFilter
+- PriceSubmissionForm
+- QuoteStatusBadge
+- PriceTrendChart
+- TownshipRanking
+- VillageRanking
+- LoginDialog
+- EmptyState
+- LoadingState
+- ErrorBoundary
+- AdminLayout
+
+地图与统计数据分离。
+
+表单组件与 API 请求分离。
+
+所有 API 调用统一管理。
+
+# 15. 项目目录结构
+
+建议项目：
+
+jingning-apple-market/
+
+    frontend/
+        public/
+            assets/
+            maps/
+        src/
+            api/
+            components/
+            layouts/
+            pages/
+            features/
+                map/
+                quotes/
+                statistics/
+                authentication/
+                administration/
+            hooks/
+            types/
+            utils/
+            styles/
+            router/
+            App.tsx
+            main.tsx
+
+    backend/
+        app/
+            api/
+                v1/
+            core/
+            models/
+            schemas/
+            services/
+            repositories/
+            statistics/
+            security/
+            admin/
+            main.py
+        migrations/
+        tests/
+        requirements.txt
+
+    data/
+        admin/
+            jingning_admin_master.xlsx
+            templates/
+        maps/
+            county/
+            townships/
+            villages/
+        imports/
+        exports/
+
+    docs/
+        REQUIREMENTS.md
+        ARCHITECTURE.md
+        DATABASE.md
+        API.md
+        ADMIN_DATA.md
+        DEPLOYMENT.md
+        TESTING.md
+        PRIVACY.md
+        CHANGELOG.md
+
+    scripts/
+    .github/
+        workflows/
+            deploy-frontend.yml
+
+    .gitignore
+    README.md
+
+禁止把真实用户手机号、JWT 密钥、短信 API 密钥、数据库密码提交到 GitHub。
+
+# 16. GIS 数据处理路线
+
+使用 ArcGIS Pro 3.5。
+
+## 第一阶段
+
+准备静宁县县界和乡镇边界。
+
+检查：
+
+- 坐标系。
+- 几何有效性。
+- 行政区划名称。
+- 乡镇归属。
+- 属性完整性。
+
+## 第二阶段
+
+建立行政村名录。
+
+此阶段不要求行政村面状边界。
+
+## 第三阶段
+
+补充行政村中心点。
+
+## 第四阶段
+
+逐步获取正式村界数据。
+
+## 第五阶段
+
+将经过核实的边界导入 PostGIS。
+
+## 第六阶段
+
+生成前端使用的 GeoJSON。
+
+地图数据必须与统计数据通过稳定的行政区划 ID 关联。
+
+不能仅通过名称关联，因为存在同名村庄和历史更名的可能。
+
+# 17. 安全与隐私
+
+必须实现：
+
+- HTTPS。
+- JWT 安全管理。
+- 密码或验证码安全存储。
+- 登录频率限制。
+- 报价提交频率限制。
+- 后端输入校验。
+- SQL 参数化。
+- 管理员权限隔离。
+- 用户手机号脱敏。
+- 操作审计。
+- 数据库备份。
+- 防止重复提交。
+
+平台展示的行情为用户提交的参考统计信息。
+
+必须声明：
+
+“本平台价格数据来自用户自主提交及平台审核，仅供市场信息参考，不保证实际成交价格。实际交易价格以买卖双方协商为准。”
+
+制定个人信息保护说明、数据保存期限、用户信息查询和删除申请机制。
+
+# 18. 部署方案
+
+## 18.1 前端
+
+使用 GitHub Pages。
+
+部署流程：
+
+1. 创建 GitHub 仓库。
+2. 配置 Vite base 路径。
+3. 配置 GitHub Actions。
+4. 执行 npm run build。
+5. 上传 dist 构建产物。
+6. 自动部署。
+7. 测试手机和电脑访问。
+
+仓库名称：
+
+jingning-apple-market
+
+预期网址：
+
+https://你的用户名.github.io/jingning-apple-market/
+
+如果将来使用独立域名，再进行 DNS 配置。
+
+## 18.2 后端
+
+FastAPI 不部署到 GitHub Pages。
+
+独立部署在支持 Python 和 PostgreSQL 的服务器或托管平台。
+
+要求：
+
+- Python 运行环境。
+- PostgreSQL 数据库。
+- HTTPS。
+- 环境变量管理。
+- 自动重启。
+- 数据库备份。
+- API 日志。
+
+## 18.3 跨域
+
+配置允许的前端域名。
+
+禁止直接开放所有来源访问生产 API。
+
+## 18.4 GitHub 网络
+
+安装 Git 和 TortoiseGit。
+
+完成：
+
+- Git 用户配置。
+- SSH 密钥配置。
+- GitHub SSH 连接测试。
+- TortoiseGit 与 Git 路径配置。
+- 本地提交。
+- 推送。
+- 分支管理。
+
+不将固定 GitHub IP 写入 Hosts 作为默认方案。
+
+GitHub IP 可能变化，优先使用正常 DNS、SSH 或 HTTPS 连接，并通过网络诊断处理访问问题。
+
+# 19. 分阶段开发计划
+
+## Phase 0：环境与项目初始化
+
+- 检查 Windows 开发环境。
+- 安装 Git。
+- 安装 TortoiseGit。
+- 安装 Node.js。
+- 安装 Python。
+- 安装 PostgreSQL。
+- 初始化 Git 仓库。
+- 建立前后端项目结构。
+
+验收：前后端分别可以启动。
+
+## Phase 1：需求与数据基础
+
+- 建立行政区划数据规范。
+- 核实乡镇名单。
+- 建立行政村 Excel 模板。
+- 建立数据导入工具。
+- 建立数据库模型。
+- 建立迁移脚本。
+
+验收：能够导入并查询行政村数据。
+
+## Phase 2：基础网页
+
+- 建立响应式布局。
+- 建立首页。
+- 建立导航。
+- 建立价格卡片。
+- 建立空数据状态。
+- 建立移动端布局。
+
+验收：手机和电脑均可正常访问。
+
+## Phase 3：GIS 行情地图
+
+- 展示县界。
+- 展示乡镇边界。
+- 点击乡镇显示行情。
+- 乡镇下钻行政村列表。
+- 行政村搜索。
+- 预留村界图层。
+
+验收：地图与数据库行政区划 ID 对应正确。
+
+## Phase 4：报价系统
+
+- 用户登录。
+- 选择乡镇。
+- 选择行政村。
+- 填写苹果报价。
+- 提交审核。
+- 查看我的报价。
+
+验收：真实报价能够保存到数据库。
+
+## Phase 5：审核后台
+
+- 报价审核。
+- 异常标记。
+- 暂停处理。
+- 拒绝处理。
+- 用户管理。
+- 审计日志。
+
+验收：不同审核状态统计正确。
+
+## Phase 6：价格统计
+
+- 截尾平均。
+- 县级统计。
+- 乡镇统计。
+- 村级统计。
+- 时间筛选。
+- 价格趋势。
+- 排行榜。
+
+验收：所有统计结果与独立计算测试一致。
+
+## Phase 7：数据和 GIS 完善
+
+- 完整行政村名录。
+- 村庄别名。
+- 中心点。
+- 村级边界。
+- 地图性能优化。
+
+验收：村庄数据与乡镇归属一致。
+
+## Phase 8：部署
+
+- GitHub Pages。
+- 后端部署。
+- PostgreSQL 部署。
+- HTTPS。
+- 跨域。
+- 手机和电脑测试。
+
+验收：公开网站可以正常提交、查询和审核数据。
+
+## Phase 9：最终交付
+
+- 开发文档。
+- 部署文档。
+- 数据字典。
+- API 文档。
+- 管理员使用说明。
+- 测试报告。
+- 数据备份方案。
+
+# 20. 测试验收标准
+
+## 前端
+
+- 无 TypeScript 错误。
+- 无构建错误。
+- 无明显控制台异常。
+- 手机端布局正常。
+- 表单输入正常。
+- 地图操作正常。
+
+## 后端
+
+- API 测试全部通过。
+- 权限控制有效。
+- 数据校验有效。
+- 重复提交控制有效。
+- 数据库迁移正常。
+
+## 统计测试
+
+必须覆盖：
+
+1. 0条报价。
+2. 1条报价。
+3. 2条报价。
+4. 3条报价。
+5. 多条报价。
+6. 相同价格。
+7. 最高价和最低价重复。
+8. flagged 报价。
+9. suspended 报价。
+10. expired 报价。
+11. 同一用户重复提交。
+12. 缺少行政村 ID 的报价。
+13. 村级与乡镇级统计差异。
+14. 不同时间窗口。
+15. 不同品种、等级和交易方式。
+
+## 数据测试
+
+- 不允许重复行政村 ID。
+- 不允许错误乡镇归属。
+- 不允许无来源的正式行政村。
+- 不允许虚构行情。
+- 不允许历史报价因为行政区划调整而丢失。
+
+# 21. Claude Code 执行规则
+
+Claude Code 必须遵循：
+
+1. 先检查当前环境和项目目录。
+2. 先生成实施计划。
+3. 按 Phase 顺序执行。
+4. 每个 Phase 完成后运行测试。
+5. 发现错误必须修复后再继续。
+6. 不允许为了通过测试而删除测试。
+7. 不允许编造行政村名单。
+8. 不允许使用虚假报价填充正式页面。
+9. 不允许将后端密钥提交到 GitHub。
+10. 不允许未经确认删除用户数据。
+11. 不允许一次性生成所有代码后不进行测试。
+12. 每个阶段更新 CHANGELOG.md。
+13. 每个阶段更新对应技术文档。
+14. 保留清晰的 Git 提交记录。
+15. 未经用户授权，不执行生产环境数据清空、迁移覆盖或正式发布。
+
+如果缺少行政村数据，先建立导入模板和待核验状态，不要自行推测。
+
+如果短信服务尚未接入，先完成可测试的认证接口，生产环境不得使用固定验证码。
+
+如果后端尚未部署，前端必须提供明确的服务不可用提示，不得展示假数据。
+
+# 22. 最终交付标准
+
+最终项目必须包含：
+
+- 可运行的 React 前端。
+- 可运行的 FastAPI 后端。
+- PostgreSQL 数据库结构。
+- PostGIS 空间数据支持。
+- 县、乡镇、行政村三级行政区划。
+- 行政村 Excel 导入模板。
+- 用户自主报价。
+- 报价审核后台。
+- 截尾平均统计引擎。
+- 行情地图。
+- 价格走势图。
+- 手机与电脑响应式布局。
+- GitHub Actions 自动部署。
+- 数据库备份方案。
+- 完整项目开发文档。
+
+最终目标：
+
+建设一个真实可用、可持续更新、能够由静宁县果农和收购商共同参与的苹果价格信息平台。
+
+**开发优先级：真实数据 > 数据正确性 > 报价功能 > 地图展示 > 页面视觉效果。**
+
+请严格按照 Phase 0 至 Phase 9 逐步开发，不要跳过数据规范、测试和安全环节。
