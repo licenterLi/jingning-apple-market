@@ -83,10 +83,10 @@ Windows 如需生成 Excel 主模板：`python scripts/create_admin_template.py`
 
 0 元公网方案：前端 GitHub Pages，后端 Render Free Web Service，数据库 Neon Free Postgres（PostGIS）。
 
-- 前端地址：`https://licenterli.github.io/jingning-apple-market/`（已上线）
-- 后端 API：`https://<Render服务名>.onrender.com/api/v1`（Render 服务创建后回填，见 DEPLOYMENT.md）
+- 前端地址：https://licenterli.github.io/jingning-apple-market/ （已上线）
+- 后端 API：https://jingning-apple-market.onrender.com/api/v1 （已上线）
 - 仓库：https://github.com/licenterLi/jingning-apple-market ，Pages Source 选择 **GitHub Actions**。
-- GitHub Actions Variables 配置 `VITE_API_URL=<后端 API 绝对地址>`。
+- GitHub Actions Variables 配置 `VITE_API_URL=https://jingning-apple-market.onrender.com/api/v1`。
 - Render 环境变量：`APP_ENV=production`、`DATABASE_URL`、`JWT_SECRET`、`FRONTEND_ORIGINS`。
 
 API 必须单独部署并使用 PostgreSQL + PostGIS。部署、备份、初始化脚本、免费实例限制和验收清单见 [DEPLOYMENT.md](docs/DEPLOYMENT.md)。生产环境须使用 HTTPS、强随机 JWT 密钥、严格 CORS 和服务器端环境变量。无需短信配置。不要把 `.env`、用户个人信息、数据库文件、虚拟环境或密钥提交到 Git。
@@ -97,6 +97,7 @@ API 必须单独部署并使用 PostgreSQL + PostGIS。部署、备份、初始�
 
 上线进度（2026-12-19）：
 
-- 前端已上线 GitHub Pages：https://licenterli.github.io/jingning-apple-market/ ，静态资源与子路径刷新已验证。
+- 前端已上线 GitHub Pages：https://licenterli.github.io/jingning-apple-market/ ，静态资源、404 子路由回退与 `VITE_API_URL` 注入已验证（bundle 内置 Render API 地址）。
+- 后端已上线 Render Free：https://jingning-apple-market.onrender.com ，`/api/v1/health` 返回 200，启动即自动执行 Alembic 迁移。
 - 数据库已初始化：Neon Free Postgres（项目 `aged-brook-57478898`），Alembic 迁移 `0001`–`0007` 已应用，PostGIS 3.6.4 可用；1 县、24 乡镇（verified）、333 条待复核村名、4 品种、5 等级、5 交易方式、24 乡镇果园面积（合计 589103.98 亩）与管理员账号均已就位。
-- 待完成：Render 后端服务创建与 `VITE_API_URL` 回填（步骤见 [DEPLOYMENT.md](docs/DEPLOYMENT.md)），以及线上五条链路验收。
+- 线上验收已通过（2026-12-19）：首页总览（24 乡镇、空状态正确）、行情地图（边界待补充空状态）、价格查询、行情分析、讨论区（登录发帖/回复→后台隐藏）、提交报价（表单提交→后台待审→拒绝入审计）、管理员后台各页、深链接刷新；控制台无 JS 错误。生产库保持 0 条已审核报价，测试数据均已清理。

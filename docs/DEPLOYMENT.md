@@ -75,6 +75,8 @@ git push -u origin main
 
 要求：HTTPS 开头，以 `/api/v1` 结尾，不额外加尾斜杠。
 
+已完成（2026-12-19）：`VITE_API_URL=https://jingning-apple-market.onrender.com/api/v1` 已配置并通过重新构建验证（产物 bundle 中已内联该地址）。
+
 前端默认值是 `/api/v1`；若 Pages 上未配置后端绝对地址，页面仍可打开，但公网浏览器不会走本地代理，行情请求会失败。
 
 ### 3.4 子路径与刷新
@@ -87,6 +89,8 @@ git push -u origin main
 工作流会把 `frontend/dist/index.html` 复制为 `404.html`，用于 GitHub Pages 子路由兜底。注意：GitHub Pages 的 `404.html` 是静态回退；深链接刷新可回退到应用入口，若浏览器缓存旧资源，强制刷新即可。
 
 ## 4. 后端 Render 配置
+
+已完成（2026-12-19）：Web Service `jingning-apple-market` 已创建并部署成功，公网地址为 `https://jingning-apple-market.onrender.com`；`/api/v1/health`、`/options`、`/areas/townships` 等接口全部 200。生产环境变量（`DATABASE_URL`、`JWT_SECRET`、`FRONTEND_ORIGINS`、`APP_ENV`、`ACCESS_TOKEN_MINUTES`、`QUOTE_EXPIRY_DAYS`）已按下方清单配置。
 
 ### 4.1 已添加的部署文件
 
@@ -209,13 +213,29 @@ pg_restore --clean --if-exists --dbname="$RESTORE_DATABASE_URL" neon-backup-YYYY
 - **GitHub Pages**：静态站点托管，不运行后端逻辑；国内访问速度和可达性可能不稳定。
 - 免费方案不包含 SLA、自动扩容、独立备份空间或商业技术支持。
 
-## 9. 尚未验证项
+## 9. 验收结果（2026-12-19）
 
-已完成（2026-12-19）：GitHub 仓库与推送、Pages 构建与发布（HTTP 200）、Neon 迁移与种子数据、PostGIS 扩展、交易方式与管理员账号。
+全部基础部署项已完成：GitHub 仓库与推送、Pages 构建与发布（HTTP 200）、Neon 迁移与种子数据、PostGIS 扩展、交易方式与管理员账号、Render 服务与健康检查（`https://jingning-apple-market.onrender.com/api/v1/health` → 200）、`APP_ENV=production` 启动校验与 CORS 正常、`VITE_API_URL` 回填并重跑 Actions（bundle 内已内联新地址）。
 
-尚未验证：
+线上五条链路 + 后台网页走查（浏览器实际操作）：
 
-- Render 服务部署与健康检查（`https://<服务名>.onrender.com/api/v1/health` → 200）。
-- Render 环境变量生效情况（`APP_ENV=production` 启动校验、CORS、JWT 签发/校验）。
-- `VITE_API_URL` 回填后重跑前端 Actions，并验证公网五条链路：行情总览、行情地图、价格查询、讨论区、提交报价，以及管理员登录和截图。
-- Render 冷启动表现（免费实例 15 分钟休眠）。
+| 验收项 | 结果 |
+|---|---|
+| 行情总览 `/` | 24 乡镇列表、品种/等级筛选、KPI 与趋势空状态（样本不足）均正确；统计接口返回 0 条报价 |
+| 行情地图 `/map` | 页面正常，"地图边界待补充"空状态；后续可在后台"行政区划→导入地图边界"补充 GeoJSON |
+| 价格查询 `/prices` | 正常渲染，报价列表为空态 |
+| 行情分析 `/trends` | 正常渲染 |
+| 讨论区 `/discussions` | 未登录显示"登录后参与"；登录后发帖成功、作者名脱敏（adm***）；后台隐藏成功且写入审计日志 |
+| 提交报价 `/submit` | 未登录提示先登录；登录后表单可选交易方式（5 项）/品种（4）/等级（5）/已核验乡镇（24）；提交成功显示"当前状态：pending"；后台审核拒绝成功 |
+| 管理员 `/login` → `/admin` | admin 登录成功进入审核后台；报价审核、讨论管理（隐藏/恢复）、行政区划（导入审核）、数据统计各页均正常 |
+| 深链接刷新 | `/map`、`/prices`、`/discussions` 等直接访问经 404.html 回退正常进入应用（URL 状态码为 404 属 GitHub Pages 静态回退的设计行为） |
+| 控制台 | 无 JS 运行错误；仅无害的 favicon 404 与深链接 404 回退记录 |
+| 数据洁净度 | 线上库保持 0 条已审核报价；本次走查的测试报价已拒绝、测试讨论已隐藏 |
+
+已清理：测试报价（拒绝入审计）、测试讨论帖（隐藏）。
+
+注意项：
+
+- **Render 冷启动**：免费实例约 15 分钟无请求后休眠，冷启动首请求可能 30–60 秒；前端 axios 超时为 8 秒，冷启动后的首次打开可能出现部分面板（如报价列表）为空，刷新即可恢复（实例随后保持活跃约 15 分钟）。
+- **演示文案残留**：前端 `<div className="demo-data-notice">` 横幅"当前报价和行情统计包含 1000 条合成样例"及总部页脚"当前行情含模拟演示报价"为本地演示期遗留文案，线上库并未导入任何演示报价，文案与线上实际不符（本验收未改动前端源码，是否移除需确认后另发一版构建）。
+- 截图存于 `.playwright-mcp/acceptance/`（已被 .gitignore 忽略）。

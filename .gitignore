@@ -36,6 +36,14 @@ frontend/dist/
 # Claude Code local settings
 .claude/
 
+# Playwright MCP browser artifacts (screenshots/snapshots)
+.playwright-mcp/
+
+# Neon CLI agent config generated on this machine (not part of the app)
+/neon.ts
+/package.json
+/package-lock.json
+
 # Runtime logs and local temporary files
 logs/
 *.log
