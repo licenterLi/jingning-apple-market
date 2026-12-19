@@ -1,4 +1,5 @@
 name: Deploy frontend to GitHub Pages
+# Triggered on push to main (frontend or this workflow) or manual run (workflow_dispatch).
 on:
   push:
     branches: [main]
